@@ -1,5 +1,5 @@
-import { PageHero } from '../../components/page-hero';
+import { ProfileExplorer } from '../../components/profile-explorer';
 
 export default function BodyProfilePage() {
-  return <PageHero title="Body Profile">Save your measurements to receive clearer size guidance.</PageHero>;
+  return <section className="profile-page"><p className="eyebrow">Body profile</p><h1>Fit is personal. Your guidance should be too.</h1><p className="lead">Use measurements you already know, then change them as your preferences evolve.</p><ProfileExplorer /></section>;
 }

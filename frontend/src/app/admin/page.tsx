@@ -1,5 +1,5 @@
-import { PageHero } from '../../components/page-hero';
+import { FitVisual } from '../../components/fit-visual';
 
 export default function AdminPage() {
-  return <PageHero title="Admin">Manage products, orders, and customer-facing catalogue content.</PageHero>;
+  return <section className="admin-page"><div className="admin-heading"><div><p className="eyebrow">Admin overview</p><h1>Today, at a glance.</h1></div><button className="button" type="button">Add product</button></div><div className="metric-grid"><article><span>Orders today</span><strong>24</strong><small>+18% from last week</small></article><article><span>Catalogue pieces</span><strong>20</strong><small>13 ready for try-on</small></article><article><span>Profile completions</span><strong>68%</strong><small>+6% this month</small></article></div><div className="admin-grid"><article className="activity-panel"><h2>Recent activity</h2><div><b>New order</b><span>#KF-2048 · NPR 4,998</span><time>8 min ago</time></div><div><b>Product profile updated</b><span>Janakpur Kurta size chart</span><time>23 min ago</time></div><div><b>Try-on requested</b><span>Himalayan Cotton Tee</span><time>41 min ago</time></div></article><article className="admin-fit"><p>Catalogue fit health</p><FitVisual chest={88} waist={72} fit={92} /></article></div></section>;
 }

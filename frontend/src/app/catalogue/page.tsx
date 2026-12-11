@@ -1,5 +1,5 @@
-import { PageHero } from '../../components/page-hero';
+import { CatalogueGrid } from '../../components/catalogue-grid';
 
 export default function CataloguePage() {
-  return <PageHero title="Catalogue">Browse the latest KathaFit collection and filter by fit, category, and style.</PageHero>;
+  return <><section className="catalogue-hero"><p className="eyebrow">The wardrobe edit</p><h1>Pieces you&apos;ll reach for, again and again.</h1><p>Every item includes transparent sizing and the option to explore your likely fit.</p></section><CatalogueGrid /></>;
 }
