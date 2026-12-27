@@ -12,7 +12,7 @@ export function ProductCard({ product }: Readonly<{ product: Product }>) {
         <div className="product-meta"><span>{product.category}</span><span>{product.colour}</span></div>
         <h3>{product.name}</h3>
         <p>{product.description}</p>
-        <div className="product-bottom"><strong>NPR {product.price.toLocaleString()}</strong><Link href="/cart">Add to bag <span aria-hidden="true">→</span></Link></div>
+        <div className="product-bottom"><strong>NPR {product.price.toLocaleString()}</strong><Link href={`/cart?product=${product.id}`}>Add to bag <span aria-hidden="true">→</span></Link></div>
       </div>
     </article>
   );
