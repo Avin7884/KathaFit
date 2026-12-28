@@ -1,5 +1,13 @@
 import axios from 'axios';
 
+export type SessionUser = {
+  id: string;
+  name: string | null;
+  email: string;
+  role: 'CUSTOMER' | 'SELLER' | 'ADMIN';
+  createdAt: string;
+};
+
 export const apiBaseUrl =
   process.env.NEXT_PUBLIC_API_URL ??
   process.env.VITE_API_URL ??
@@ -7,17 +15,6 @@ export const apiBaseUrl =
 
 export const api = axios.create({
   baseURL: apiBaseUrl,
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' }
-});
-
-api.interceptors.request.use((config) => {
-  if (typeof window !== 'undefined') {
-    const token = window.localStorage.getItem('authToken');
-
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-  }
-
-  return config;
 });
