@@ -1,0 +1,101 @@
+# KathaFit backend
+
+This separate Express API shares the existing root Prisma schema and root
+dependencies (@prisma/client, bcryptjs, zod). Public registration always creates
+CUSTOMER accounts. Admin accounts are created only through the local CLI.
+Passwords are hashed with bcrypt; authentication uses a one-hour HTTP-only
+signed cookie. The API verifies the account and its role against PostgreSQL
+on every protected request.
+
+## Local setup (PowerShell)
+
+Run from the project root. Install and start PostgreSQL locally, create an
+empty database named kathadit, and obtain the database username/password.
+
+```powershell
+npm install
+npm install --prefix backend
+npm install --prefix frontend
+Copy-Item .env.example .env # only if .env doesn't already exist
+```
+
+Edit the root .env to set DATABASE_URL to your own PostgreSQL connection
+string (URL-encode special characters in the password) and AUTH_SECRET to a
+random value. Generate one with:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Do not commit .env, passwords or secrets. Then run:
+
+```powershell
+npm run db:generate
+npm run db:migrate -- --name init
+npm run dev --prefix backend
+```
+
+In a second PowerShell terminal:
+
+```powershell
+npm run dev --prefix frontend
+```
+
+Use localhost consistently: frontend http://localhost:3000 and backend
+http://localhost:3001. If the frontend is served on another port, set
+FRONTEND_ORIGIN in the root .env and restart the backend.
+
+## Create an admin account
+
+In a third terminal at the root:
+
+```powershell
+$env:ADMIN_EMAIL = Read-Host "Admin email"
+$secret = Read-Host "Admin password (at least 12 characters)" -AsSecureString
+$env:ADMIN_PASSWORD = [System.Net.NetworkCredential]::new("", $secret).Password
+try {
+  npm run admin:create --prefix backend
+} finally {
+  Remove-Item Env:ADMIN_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Item Env:ADMIN_EMAIL -ErrorAction SilentlyContinue
+  $secret.Dispose()
+}
+```
+
+The script refuses to overwrite an existing account. Sign in at /login;
+admins are redirected to /admin and customers to /catalogue. The dashboard
+is read-only for now.
+
+## Endpoints
+
+| Method | Path | Access |
+| --- | --- | --- |
+| GET | /health | Public (database connectivity) |
+| POST | /auth/register | Public |
+| POST | /auth/login | Public |
+| GET | /auth/me | Signed in |
+| POST | /auth/logout | Public (clears cookie) |
+| GET | /admin/overview | Admin only |
+
+Mutating requests must have Origin matching FRONTEND_ORIGIN. Browser Axios
+requests include cookies. Password hashes never appear in responses.
+
+## Testing
+
+```powershell
+npm test --prefix backend
+npm run typecheck --prefix frontend
+```
+
+Manual smoke test: register a customer, verify the user exists in PostgreSQL
+without a plaintext password, sign in, confirm direct /admin access is
+denied, log out, create the admin using the CLI, sign in as admin and confirm
+the customer count changes. The dashboard shows zero values for empty tables.
+
+## Prototype boundaries
+
+Use HTTPS and NODE_ENV=production for deployment (secure cookies). Local
+authentication uses a single-process, in-memory throttle. Before public
+deployment, add a shared limiter, email verification, password recovery,
+and server-side session revocation. Logout clears the cookie but does not
+revoke an already-copied signed token before its one-hour expiry.
