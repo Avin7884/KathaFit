@@ -5,6 +5,8 @@ import {
   registrationSchema, loginSchema, publicUser, cookieName, cookieOptions,
   sessionMaxAgeMs, hashPassword, verifyPassword, issueSession, readSession, getSessionCookie
 } from './auth.mjs';
+import { googleEnabled, createGoogleFlow, readGoogleFlow, googleCookie, googleCookieOptions,
+  flowMaxAgeMs, cookieValue, googleRedirect, exchangeGoogleCode, resolveGoogleUser, ExistingAccountError } from './google.mjs';
 
 export function createApp({ prisma, config }) {
   const app = express();
@@ -93,6 +95,40 @@ export function createApp({ prisma, config }) {
       ...cookieOptions(config.secureCookies), maxAge: sessionMaxAgeMs
     });
     return res.json({ user: safeUser });
+  });
+
+  app.get('/auth/google/status', (_req, res) => res.json({ enabled: googleEnabled(config) }));
+
+  app.get('/auth/google', throttle, (req, res) => {
+    const mode = req.query.mode === 'register' ? 'register' : 'login';
+    if (!googleEnabled(config)) return res.redirect(googleRedirect(config, mode, 'unavailable'));
+    const flow = createGoogleFlow(config, mode);
+    res.cookie(googleCookie, flow.cookie, { ...googleCookieOptions(config.secureCookies), maxAge: flowMaxAgeMs });
+    return res.redirect(flow.url);
+  });
+
+  app.get('/auth/google/callback', async (req, res) => {
+    const flow = readGoogleFlow(cookieValue(req.headers.cookie, googleCookie), config.secret);
+    res.clearCookie(googleCookie, googleCookieOptions(config.secureCookies));
+    const mode = flow?.mode || 'login';
+    if (!googleEnabled(config)) return res.redirect(googleRedirect(config, mode, 'unavailable'));
+    if (!flow || typeof req.query.state !== 'string' || req.query.state !== flow.state) {
+      return res.redirect(googleRedirect(config, mode, 'invalid'));
+    }
+    if (req.query.error) return res.redirect(googleRedirect(config, mode, 'cancelled'));
+    if (typeof req.query.code !== 'string' || !req.query.code) return res.redirect(googleRedirect(config, mode, 'invalid'));
+    try {
+      const identity = await exchangeGoogleCode(req.query.code, flow, config);
+      const user = await resolveGoogleUser(prisma, identity);
+      res.cookie(cookieName, issueSession(user.id, config.secret), {
+        ...cookieOptions(config.secureCookies), maxAge: sessionMaxAgeMs
+      });
+      return res.redirect(new URL(user.role === 'ADMIN' ? '/admin' : '/catalogue', config.frontendOrigin).toString());
+    } catch (error) {
+      if (error instanceof ExistingAccountError) return res.redirect(googleRedirect(config, mode, 'existing'));
+      console.error('Google authentication failed:', error.name);
+      return res.redirect(googleRedirect(config, mode, 'failed'));
+    }
   });
 
   app.get('/auth/me', requireUser, (req, res) => res.json({ user: req.user }));
