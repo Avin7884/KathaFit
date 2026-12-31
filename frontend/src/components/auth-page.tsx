@@ -3,8 +3,8 @@
 import axios from 'axios';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
-import { api, type SessionUser } from '../lib/api';
+import { useEffect, useState, type FormEvent } from 'react';
+import { api, apiBaseUrl, type SessionUser } from '../lib/api';
 
 type Mode = 'login' | 'register';
 
@@ -39,6 +39,30 @@ export function AuthPage({ mode }: { mode: Mode }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null);
+  const [googleError, setGoogleError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    api.get<{ enabled: boolean }>('/auth/google/status')
+      .then(({ data }) => { if (active) setGoogleEnabled(data.enabled); })
+      .catch(() => { if (active) setGoogleEnabled(false); });
+    const errors: Record<string, string> = {
+      cancelled: 'Google sign-in was cancelled. Please try again.',
+      invalid: 'This sign-in request has expired. Please start again.',
+      unavailable: 'Google sign-in is not configured.',
+      existing: 'An account with this email already exists. Please use your original sign-in method.',
+      failed: 'We could not complete Google sign-in. Please try again.'
+    };
+    const code = new URLSearchParams(window.location.search).get('google_error');
+    if (code && Object.prototype.hasOwnProperty.call(errors, code)) setGoogleError(errors[code]);
+    return () => { active = false; };
+  }, []);
+
+  function handleGoogle() {
+    const origin = apiBaseUrl.replace(/\/$/, '');
+    window.location.assign(origin + '/auth/google?mode=' + mode);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -115,6 +139,14 @@ export function AuthPage({ mode }: { mode: Mode }) {
           <p className="auth-intro">
             {register ? 'Make your next fit a little more personal.' : 'Log in to continue your KathaFit journey.'}
           </p>
+          {!success && <div className="google-auth-section">
+            <button type="button" className="google-auth-button" onClick={handleGoogle} disabled={!googleEnabled || pending}>
+              Continue with Google
+            </button>
+            {googleEnabled === false && <p className="auth-hint google-auth-hint">Google sign-in is not available right now.</p>}
+            {googleError && <p role="alert" className="auth-error">{googleError}</p>}
+            <div className="auth-divider"><span>or use email</span></div>
+          </div>}
           {success ? (
             <div className="auth-success" role="status">
               <p>{success}</p>
