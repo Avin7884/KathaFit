@@ -99,3 +99,69 @@ authentication uses a single-process, in-memory throttle. Before public
 deployment, add a shared limiter, email verification, password recovery,
 and server-side session revocation. Logout clears the cookie but does not
 revoke an already-copied signed token before its one-hour expiry.
+
+## Optional Google sign-in
+
+Google OAuth is disabled until the root .env contains GOOGLE_CLIENT_ID and
+GOOGLE_CLIENT_SECRET. In Google Cloud Console, configure the Google Auth
+Platform consent screen (External for general customers), add a test user
+while the app is in testing mode, and create a Web application OAuth client.
+Add this exact authorized redirect URI:
+
+```text
+http://localhost:3001/auth/google/callback
+```
+
+Copy the client ID and secret into the root .env, never into frontend files.
+If you deploy the API, set GOOGLE_CALLBACK_URL to its HTTPS callback and
+register that exact address with Google. Keep FRONTEND_ORIGIN configured.
+
+After applying the updated Prisma schema, run from the project root:
+
+```powershell
+npm run db:migrate -- --name google_auth
+npm run db:generate
+npm run dev --prefix backend
+```
+
+Do not accept a database reset if you have existing data or missing migration
+history; reconcile the local migration history first. The schema adds an
+optional unique googleSubject field to User. Existing password accounts remain
+unchanged. New Google users are CUSTOMER accounts, and existing Google users
+are matched by Google's stable account ID, not by mutable email. If a verified
+Google email already belongs to a password account, use the original login
+method; automatic linking is deliberately blocked. Admins continue to use their
+existing credentials. Google's access and ID tokens are not stored in the
+database or returned to the browser. The app issues its existing HTTP-only
+session cookie after a verified Google login.
+
+Restart the frontend too if necessary; both /login and /register have a
+Continue with Google action. No new npm package is required.
+
+### Migration history and existing databases
+
+The checked-in migrations include `20261230000000_init`, generated from the
+schema before Google sign-in, and `20261230000100_google_auth`. The Google
+migration only adds the nullable `User.googleSubject` column and its unique
+index; it does not alter password hashes, roles, or existing account records.
+
+For an empty database, configure DATABASE_URL locally and apply the history:
+
+```powershell
+npx prisma migrate deploy
+npm run db:generate
+```
+
+For a populated database without Prisma migration history, back it up and
+compare its schema with the initial migration first. Only if they match,
+record the initial migration as already applied, then deploy the Google change:
+
+```powershell
+npx prisma migrate resolve --applied 20261230000000_init
+npx prisma migrate deploy
+npm run db:generate
+```
+
+Do not baseline an unmatched schema, rerun an initial migration over existing
+tables, reset the database, or overwrite existing migration history. If the
+database already has a different history, reconcile it before deployment.
